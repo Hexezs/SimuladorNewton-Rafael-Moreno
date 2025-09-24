@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Laboratorio – Segunda Ley de Newton (F = m·a)</title>
+  <style>
+    :root{
+      --bg:#0b0f14; --panel:#121822; --panel-2:#0f141c; --ink:#e7eef8; --ink-dim:#b3c0d4;
+      --accent:#59a9ff; --accent-2:#7bd389; --warn:#ffb957; --danger:#ff6b6b;
+      --muted:#1a2230; --card:#0e131b; --ok:#53d769;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#0b1017 40%, #0b0f14);
+         color:var(--ink);font:16px/1.4 system-ui,Segoe UI,Roboto,Arial,sans-serif}
+    header{padding:28px 20px 8px; text-align:center}
+    h1{margin:0;font-size:clamp(22px,4vw,34px)}
+    p.lead{margin:6px auto 22px;color:var(--ink-dim);max-width:900px}
+    .wrap{max-width:1200px;margin:0 auto;padding:0 16px 80px}
+
+    .sim-grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+    .sim{background:linear-gradient(180deg,var(--panel),var(--panel-2)); border:1px solid #1b2636; border-radius:16px; padding:14px; box-shadow:0 8px 24px rgba(0,0,0,.35)}
+    .sim h2{margin:4px 8px 12px; font-size:20px}
+
+    .controls{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:8px; background:var(--muted); border-radius:12px}
+    .controls label{font-size:12px;color:var(--ink-dim)}
+    .controls input[type=number]{width:100%; padding:6px 8px; border-radius:8px; border:1px solid #2a3850; background:#0c1118; color:var(--ink)}
+    .controls .row{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+    .controls .full{grid-column:1/-1}
+
+    .btns{display:flex; gap:8px; flex-wrap:wrap; padding:8px 0}
+    button{border:0; padding:10px 12px; border-radius:10px; cursor:pointer; color:#0a0f15; font-weight:600}
+    .run{background:var(--accent)}
+    .pause{background:var(--warn)}
+    .reset{background:var(--danger); color:#0b0f14}
+    .export{background:var(--accent-2)}
+
+    .stage{background:linear-gradient(180deg,#0a0f14 50%, #15202e); border:1px solid #1c2738; border-radius:12px; padding:10px; position:relative}
+    canvas.anim{width:100%; height:160px; background:repeating-linear-gradient(90deg,#122 0 8px, #133 8px 16px); border-radius:10px}
+
+    .formula{margin-top:10px; background:#0c131d; border:1px dashed #2a3a55; border-radius:12px; padding:10px; color:var(--ink-dim)}
+    .formula code{color:#cfe1ff}
+
+    details.help{margin-top:8px; background:#0c1118; border:1px solid #192233; border-radius:10px; padding:8px}
+
+    .split{display:grid; gap:12px; grid-template-columns:1.2fr .8fr}
+    .charts{display:grid; gap:10px}
+    canvas.plot{width:100%; height:160px; background:#0a0f14; border:1px solid #1c2738; border-radius:10px}
+
+    .tableWrap{max-height:220px; overflow:auto; border:1px solid #1c2738; border-radius:10px}
+    table{width:100%; border-collapse:collapse; font-size:12px}
+    thead{position:sticky; top:0; background:#0e1622}
+    th,td{padding:6px 8px; border-bottom:1px solid #152033; text-align:right}
+    th:first-child, td:first-child{text-align:left}
+
+    footer{margin:40px auto 20px; text-align:center; color:var(--ink-dim)}
+    footer strong{color:var(--ink)}
+
+    .badge{display:inline-block; background:#112036; border:1px solid #1a2c46; color:#a9c8ff; padding:4px 8px; border-radius:999px; font-size:12px; margin:0 6px 10px}
+    .twoCols{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+
+    @media (max-width:900px){ .split{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Laboratorio Interactivo: Segunda Ley de Newton <span class="badge">F = m · a</span></h1>
+    <p class="lead">Tres simuladores con <strong>dos objetos</strong> cada uno. Compara fuerzas y masas, observa animaciones, registra datos, muestra la <em>sustitución de fórmulas</em> y grafica <strong>aceleración vs tiempo</strong> y <strong>velocidad vs tiempo</strong> (se incluye también posición) en tiempo real.</p>
+  </header>
+
+  <div class="wrap">
+    <div class="sim-grid">
+
+      <!-- SIMULADOR 1: MISMA MASA, FUERZAS DIFERENTES -->
+      <section class="sim" id="sim1">
+        <h2>Simulador 1 · Misma masa, fuerzas diferentes</h2>
+        <div class="controls">
+          <div class="row full">
+            <div>
+              <label>Masa común m (kg)</label>
+              <input type="number" step="0.1" min="0.1" value="2" data-k="mCommon"/>
+            </div>
+            <div>
+              <label>Tiempo de simulación (s)</label>
+              <input type="number" step="0.5" min="1" value="10" data-k="tMax"/>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Fuerza F₁ (N)</label>
+              <input type="number" step="0.5" value="4" data-k="F1"/>
+            </div>
+            <div>
+              <label>Velocidad inicial v₁ (m/s)</label>
+              <input type="number" step="0.1" value="0" data-k="v01"/>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Fuerza F₂ (N)</label>
+              <input type="number" step="0.5" value="8" data-k="F2"/>
+            </div>
+            <div>
+              <label>Velocidad inicial v₂ (m/s)</label>
+              <input type="number" step="0.1" value="0" data-k="v02"/>
+            </div>
+          </div>
+          <div class="row full">
+            <div>
+              <label>Registro cada (s)</label>
+              <input type="number" step="0.1" min="0.1" value="0.5" data-k="logStep"/>
+            </div>
+            <div>
+              <label>Δt de simulación (s)</label>
+              <input type="number" step="0.01" min="0.01" value="0.02" data-k="dt"/>
+            </div>
+          </div>
+        </div>
+        <div class="btns">
+          <button class="run">Iniciar</button>
+          <button class="pause">Pausar</button>
+          <button class="reset">Reiniciar</button>
+          <button class="export">Exportar CSV</button>
+        </div>
+        <div class="split">
+          <div class="stage">
+            <canvas class="anim" width="800" height="160"></canvas>
+            <div class="formula" aria-live="polite"></div>
+            <details class="help">
+              <summary>¿Qué se compara aquí?</summary>
+              Con la <strong>misma masa</strong>, la aceleración es proporcional a la fuerza: <code>a = F/m</code>. Si <code>F₂ = 2·F₁</code>, entonces <code>a₂ = 2·a₁</code>.
+            </details>
+          </div>
+          <div class="charts">
+            <canvas class="plot aplot" width="600" height="160"></canvas>
+            <canvas class="plot vplot" width="600" height="160"></canvas>
+            <div class="tableWrap">
+              <table>
+                <thead><tr><th>t (s)</th><th>a₁ (m/s²)</th><th>v₁ (m/s)</th><th>x₁ (m)</th><th>a₂ (m/s²)</th><th>v₂ (m/s)</th><th>x₂ (m)</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SIMULADOR 2: MISMA FUERZA, MASAS DIFERENTES -->
+      <section class="sim" id="sim2">
+        <h2>Simulador 2 · Misma fuerza, masas diferentes</h2>
+        <div class="controls">
+          <div class="row full">
+            <div>
+              <label>Fuerza común F (N)</label>
+              <input type="number" step="0.5" value="6" data-k="FCommon"/>
+            </div>
+            <div>
+              <label>Tiempo de simulación (s)</label>
+              <input type="number" step="0.5" min="1" value="10" data-k="tMax"/>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Masa m₁ (kg)</label>
+              <input type="number" step="0.1" min="0.1" value="2" data-k="m1"/>
+            </div>
+            <div>
+              <label>Velocidad inicial v₁ (m/s)</label>
+              <input type="number" step="0.1" value="0" data-k="v01"/>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Masa m₂ (kg)</label>
+              <input type="number" step="0.1" min="0.1" value="4" data-k="m2"/>
+            </div>
+            <div>
+              <label>Velocidad inicial v₂ (m/s)</label>
+              <input type="number" step="0.1" value="0" data-k="v02"/>
+            </div>
+          </div>
+          <div class="row full">
+            <div>
+              <label>Registro cada (s)</label>
+              <input type="number" step="0.1" min="0.1" value="0.5" data-k="logStep"/>
+            </div>
+            <div>
+              <label>Δt de simulación (s)</label>
+              <input type="number" step="0.01" min="0.01" value="0.02" data-k="dt"/>
+            </div>
+          </div>
+        </div>
+        <div class="btns">
+          <button class="run">Iniciar</button>
+          <button class="pause">Pausar</button>
+          <button class="reset">Reiniciar</button>
+          <button class="export">Exportar CSV</button>
+        </div>
+        <div class="split">
+          <div class="stage">
+            <canvas class="anim" width="800" height="160"></canvas>
+            <div class="formula" aria-live="polite"></div>
+            <details class="help">
+              <summary>¿Qué se compara aquí?</summary>
+              Con la <strong>misma fuerza</strong>, la aceleración es inversamente proporcional a la masa: <code>a = F/m</code>. Si <code>m₂ = 2·m₁</code>, entonces <code>a₂ = a₁/2</code>.
+            </details>
+          </div>
+          <div class="charts">
+            <canvas class="plot aplot" width="600" height="160"></canvas>
+            <canvas class="plot vplot" width="600" height="160"></canvas>
+            <div class="tableWrap">
+              <table>
+                <thead><tr><th>t (s)</th><th>a₁ (m/s²)</th><th>v₁ (m/s)</th><th>x₁ (m)</th><th>a₂ (m/s²)</th><th>v₂ (m/s)</th><th>x₂ (m)</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SIMULADOR 3: CONOCIDA a, F o m DESCONOCIDAS (Resolver F = m·a) -->
+      <section class="sim" id="sim3">
+        <h2>Simulador 3 · Conozco la aceleración (a) y resuelvo F o m</h2>
+        <div class="controls">
+          <div class="row full">
+            <div>
+              <label>Aceleración conocida a (m/s²)</label>
+              <input type="number" step="0.1" value="2" data-k="aKnown"/>
+            </div>
+            <div>
+              <label>Tiempo de simulación (s)</label>
+              <input type="number" step="0.5" min="1" value="10" data-k="tMax"/>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Objeto 1: masa m₁ (kg) <small>(o deja vacío para calcularla con F₁)</small></label>
+              <input type="number" step="0.1" min="0" placeholder="ej. 3" data-k="m1"/>
+            </div>
+            <div>
+              <label>Objeto 1: fuerza F₁ (N) <small>(si m₁ vacío)</small></label>
+              <input type="number" step="0.1" min="0" placeholder="ej. 6" data-k="F1"/>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Objeto 2: masa m₂ (kg) <small>(o deja vacío para calcularla con F₂)</small></label>
+              <input type="number" step="0.1" min="0" placeholder="ej. 1.5" data-k="m2"/>
+            </div>
+            <div>
+              <label>Objeto 2: fuerza F₂ (N) <small>(si m₂ vacío)</small></label>
+              <input type="number" step="0.1" min="0" placeholder="ej. 3" data-k="F2"/>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>v₁ inicial (m/s)</label>
+              <input type="number" step="0.1" value="0" data-k="v01"/>
+            </div>
+            <div>
+              <label>v₂ inicial (m/s)</label>
+              <input type="number" step="0.1" value="0" data-k="v02"/>
+            </div>
+          </div>
+          <div class="row full">
+            <div>
+              <label>Registro cada (s)</label>
+              <input type="number" step="0.1" min="0.1" value="0.5" data-k="logStep"/>
+            </div>
+            <div>
+              <label>Δt de simulación (s)</label>
+              <input type="number" step="0.01" min="0.01" value="0.02" data-k="dt"/>
+            </div>
+          </div>
+        </div>
+        <div class="btns">
+          <button class="run">Iniciar</button>
+          <button class="pause">Pausar</button>
+          <button class="reset">Reiniciar</button>
+          <button class="export">Exportar CSV</button>
+        </div>
+        <div class="split">
+          <div class="stage">
+            <canvas class="anim" width="800" height="160"></canvas>
+            <div class="formula" aria-live="polite"></div>
+            <details class="help">
+              <summary>¿Qué se resuelve aquí?</summary>
+              Se conoce <code>a</code>. Si proporcionas <code>m</code> se calcula <code>F = m·a</code>. Si proporcionas <code>F</code> (y dejas vacío <code>m</code>) se calcula <code>m = F/a</code>.
+            </details>
+          </div>
+          <div class="charts">
+            <canvas class="plot aplot" width="600" height="160"></canvas>
+            <canvas class="plot vplot" width="600" height="160"></canvas>
+            <div class="tableWrap">
+              <table>
+                <thead><tr><th>t (s)</th><th>a₁ (m/s²)</th><th>v₁ (m/s)</th><th>x₁ (m)</th><th>a₂ (m/s²)</th><th>v₂ (m/s)</th><th>x₂ (m)</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <footer>
+      Hecho para <strong>Moreno Rafael</strong>. Segunda Ley de Newton: <em>F = m · a</em>.
+    </footer>
+  </div>
+
+  <script>
+    // Utilidades numéricas y dibujo
+    const clamp = (v, a, b)=>Math.max(a, Math.min(b, v));
+    const round = (x, n=3)=> Number.parseFloat(x).toFixed(n);
+
+    function drawAxes(ctx, w, h, xLabel, yLabel){
+      ctx.clearRect(0,0,w,h);
+      ctx.save();
+      ctx.strokeStyle = '#23324a';
+      ctx.lineWidth = 1;
+      // grid horizontal
+      for(let y=0; y<=h; y+=h/4){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+      // grid vertical
+      for(let x=0; x<=w; x+=w/6){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+      ctx.fillStyle = '#9fb6d9';
+      ctx.font = '12px system-ui';
+      ctx.fillText(yLabel, 6, 12);
+      ctx.fillText(xLabel, w-70, h-6);
+      ctx.restore();
+    }
+
+    function plotSeries(ctx, w, h, data, ymin, ymax){
+      if(data.length<2) return;
+      const tmax = data[data.length-1][0];
+      ctx.save();
+      ctx.lineWidth=2;
+      // serie 1
+      ctx.strokeStyle = '#59a9ff';
+      ctx.beginPath();
+      data.forEach(([t,y],i)=>{
+        const x = (t/tmax)*w;
+        const yy = h - ((y - ymin)/(ymax - ymin))*h;
+        if(i===0) ctx.moveTo(x,yy); else ctx.lineTo(x,yy);
+      });
+      ctx.stroke();
+      // puntos
+      ctx.fillStyle = '#59a9ff';
+      data.forEach(([t,y])=>{
+        const x = (t/tmax)*w;
+        const yy = h - ((y - ymin)/(ymax - ymin))*h;
+        ctx.beginPath(); ctx.arc(x,yy,2.5,0,Math.PI*2); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function plotDual(ctx, w, h, data1, data2, ymin, ymax){
+      const tmax = Math.max(data1.at(-1)?.[0]||0, data2.at(-1)?.[0]||0);
+      if(!tmax) return;
+      ctx.save();
+      ctx.lineWidth=2;
+      // serie 1 (azul)
+      ctx.strokeStyle = '#59a9ff';
+      ctx.beginPath();
+      data1.forEach(([t,y],i)=>{
+        const x = (t/tmax)*w; const yy = h - ((y - ymin)/(ymax - ymin))*h;
+        if(i===0) ctx.moveTo(x,yy); else ctx.lineTo(x,yy);
+      });
+      ctx.stroke();
+      // serie 2 (verde)
+      ctx.strokeStyle = '#7bd389';
+      ctx.beginPath();
+      data2.forEach(([t,y],i)=>{
+        const x = (t/tmax)*w; const yy = h - ((y - ymin)/(ymax - ymin))*h;
+        if(i===0) ctx.moveTo(x,yy); else ctx.lineTo(x,yy);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function writeTable(tbody, rows){
+      const frag = document.createDocumentFragment();
+      rows.forEach(r=>{
+        const tr = document.createElement('tr');
+        r.forEach((cell,i)=>{
+          const td = document.createElement('td');
+          td.textContent = (i===0) ? round(cell,2) : round(cell);
+          tr.appendChild(td);
+        });
+        frag.appendChild(tr);
+      });
+      tbody.appendChild(frag);
+    }
+
+    function exportCSV(headers, data){
+      const csv = [headers.join(','), ...data.map(r=>r.map(x=>round(x)).join(','))].join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'datos_segunda_ley_newton.csv'; a.click(); URL.revokeObjectURL(url);
+    }
+
+    // Motor de un simulador genérico
+    class Simulator {
+      constructor(root, mode){
+        this.root = root; this.mode = mode; // 1: m común; 2: F común; 3: a conocida
+        this.canvas = root.querySelector('canvas.anim');
+        this.ctx = this.canvas.getContext('2d');
+        this.aplot = root.querySelector('canvas.aplot');
+        this.vplot = root.querySelector('canvas.vplot');
+        this.apctx = this.aplot.getContext('2d');
+        this.vpctx = this.vplot.getContext('2d');
+        this.tbody = root.querySelector('tbody');
+        this.formulaBox = root.querySelector('.formula');
+        this.btnRun = root.querySelector('.run');
+        this.btnPause = root.querySelector('.pause');
+        this.btnReset = root.querySelector('.reset');
+        this.btnExport = root.querySelector('.export');
+        this.inputs = [...root.querySelectorAll('.controls [data-k]')];
+        this.state = this.initialState();
+        this.bind();
+        this.renderStatic();
+      }
+      get(k){ return this.inputs.find(i=>i.dataset.k===k)?.value; }
+      num(k){ return Number(this.get(k) || 0); }
+      initialState(){
+        return {
+          t:0, dt:0.02, nextLog:0, logStep:0.5, tMax:10,
+          x1:0, v1:0, a1:0, x2:0, v2:0, a2:0,
+          aSeries1:[], aSeries2:[], vSeries1:[], vSeries2:[],
+          table:[], running:false, raf:null
+        };
+      }
+      bind(){
+        this.btnRun.addEventListener('click', ()=>{ if(!this.state.running){ this.reset(false); this.state.running=true; this.loop(); }});
+        this.btnPause.addEventListener('click', ()=>{ this.state.running=false; if(this.state.raf) cancelAnimationFrame(this.state.raf); });
+        this.btnReset.addEventListener('click', ()=> this.reset(true));
+        this.btnExport.addEventListener('click', ()=>{
+          exportCSV(['t','a1','v1','x1','a2','v2','x2'], this.state.table);
+        });
+      }
+      readParams(){
+        // comunes
+        this.state.dt = Math.max(0.005, Number(this.get('dt')||0.02));
+        this.state.logStep = Math.max(0.1, Number(this.get('logStep')||0.5));
+        this.state.tMax = Math.max(1, Number(this.get('tMax')||10));
+        // por modo
+        if(this.mode===1){
+          const m = Math.max(0.001, Number(this.get('mCommon')||1));
+          const F1 = Number(this.get('F1')||0);
+          const F2 = Number(this.get('F2')||0);
+          const v01 = Number(this.get('v01')||0);
+          const v02 = Number(this.get('v02')||0);
+          this.state.a1 = F1/m; this.state.a2 = F2/m;
+          this.state.v1 = v01; this.state.v2 = v02;
+          this.state._desc = `a₁ = F₁/m = ${round(F1)} / ${round(m)} = <b>${round(this.state.a1)}</b> m/s²; `+
+                              `a₂ = F₂/m = ${round(F2)} / ${round(m)} = <b>${round(this.state.a2)}</b> m/s²`;
+        } else if(this.mode===2){
+          const F = Number(this.get('FCommon')||0);
+          const m1 = Math.max(0.001, Number(this.get('m1')||1));
+          const m2 = Math.max(0.001, Number(this.get('m2')||1));
+          const v01 = Number(this.get('v01')||0);
+          const v02 = Number(this.get('v02')||0);
+          this.state.a1 = F/m1; this.state.a2 = F/m2;
+          this.state.v1 = v01; this.state.v2 = v02;
+          this.state._desc = `a₁ = F/m₁ = ${round(F)} / ${round(m1)} = <b>${round(this.state.a1)}</b> m/s²; `+
+                              `a₂ = F/m₂ = ${round(F)} / ${round(m2)} = <b>${round(this.state.a2)}</b> m/s²`;
+        } else { // mode 3
+          const a = Number(this.get('aKnown')||0);
+          let m1 = this.get('m1'); let F1 = this.get('F1');
+          let m2 = this.get('m2'); let F2 = this.get('F2');
+          const v01 = Number(this.get('v01')||0);
+          const v02 = Number(this.get('v02')||0);
+          const parts = [];
+          if(m1){ m1 = Math.max(0.001, Number(m1)); F1 = a*m1; parts.push(`F₁ = m₁·a = ${round(m1)}·${round(a)} = <b>${round(F1)}</b> N`); }
+          else { F1 = Number(F1||0); m1 = (a!==0)? F1/a : 0; parts.push(`m₁ = F₁/a = ${round(F1)} / ${round(a)} = <b>${round(m1)}</b> kg`); }
+          if(m2){ m2 = Math.max(0.001, Number(m2)); F2 = a*m2; parts.push(`F₂ = m₂·a = ${round(m2)}·${round(a)} = <b>${round(F2)}</b> N`); }
+          else { F2 = Number(F2||0); m2 = (a!==0)? F2/a : 0; parts.push(`m₂ = F₂/a = ${round(F2)} / ${round(a)} = <b>${round(m2)}</b> kg`); }
+          this.state.a1 = a; this.state.a2 = a; // ambos tienen la misma a conocida
+          this.state.v1 = v01; this.state.v2 = v02;
+          this.state._desc = parts.join(' · ');
+        }
+      }
+      reset(clearInputs=false){
+        this.state = this.initialState();
+        this.state.running=false; if(this.state.raf) cancelAnimationFrame(this.state.raf);
+        this.tbody.innerHTML='';
+        this.state.aSeries1 = []; this.state.aSeries2=[]; this.state.vSeries1=[]; this.state.vSeries2=[]; this.state.table=[];
+        if(clearInputs) { /* no cambiamos inputs */ }
+        this.renderStatic(true);
+      }
+      renderStatic(resetAxes=false){
+        // Animación: dibujar pista y carritos en x=0
+        const ctx=this.ctx, w=this.canvas.width, h=this.canvas.height;
+        ctx.clearRect(0,0,w,h);
+        // pista
+        ctx.fillStyle='#0b1017'; ctx.fillRect(0,h*0.65,w, h*0.2);
+        ctx.fillStyle='#203048'; for(let i=0;i<w;i+=40){ ctx.fillRect(i+10,h*0.73,20,4); }
+        // dos carritos
+        this.drawCart(0, h*0.60, '#59a9ff');
+        this.drawCart(0, h*0.35, '#7bd389');
+        // fórmulas
+        this.readParams();
+        this.formulaBox.innerHTML = `F = m·a ⇒ a = F/m<br>${this.state._desc || ''}`;
+        // ejes para plots
+        if(resetAxes){
+          drawAxes(this.apctx, this.aplot.width, this.aplot.height, 't (s)', 'a (m/s²)');
+          drawAxes(this.vpctx, this.vplot.width, this.vplot.height, 't (s)', 'v (m/s)');
+        }
+      }
+      drawCart(x, y, color){
+        const ctx=this.ctx;
+        ctx.save(); ctx.translate(x,0);
+        ctx.fillStyle=color; ctx.strokeStyle='#0a0f15'; ctx.lineWidth=2;
+        ctx.beginPath(); ctx.roundRect(10,y-18,46,18,6); ctx.fill(); ctx.stroke();
+        // ruedas
+        ctx.fillStyle='#101820'; ctx.beginPath(); ctx.arc(22,y,6,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(44,y,6,0,Math.PI*2); ctx.fill();
+        ctx.restore();
+      }
+      loop(){
+        if(!this.state.running) return;
+        this.state.t = Math.min(this.state.t + this.state.dt, this.state.tMax);
+        // leer parámetros una vez al inicio (ya leído en reset), aquí sólo usar a1/a2 constantes
+        const {dt} = this.state;
+        // actualizar cinemática MRUV
+        this.state.v1 += this.state.a1*dt; this.state.x1 += this.state.v1*dt;
+        this.state.v2 += this.state.a2*dt; this.state.x2 += this.state.v2*dt;
+        // log
+        if(this.state.t + 1e-9 >= this.state.nextLog || Math.abs(this.state.t - this.state.nextLog)<1e-6){
+          this.state.nextLog += this.state.logStep || 0.5;
+          this.state.table.push([this.state.t, this.state.a1, this.state.v1, this.state.x1, this.state.a2, this.state.v2, this.state.x2]);
+          writeTable(this.tbody, [[this.state.t, this.state.a1, this.state.v1, this.state.x1, this.state.a2, this.state.v2, this.state.x2]]);
+          this.state.aSeries1.push([this.state.t, this.state.a1]);
+          this.state.aSeries2.push([this.state.t, this.state.a2]);
+          this.state.vSeries1.push([this.state.t, this.state.v1]);
+          this.state.vSeries2.push([this.state.t, this.state.v2]);
+          // replot cada log
+          const aAll = [...this.state.aSeries1.map(d=>d[1]), ...this.state.aSeries2.map(d=>d[1])];
+          const vAll = [...this.state.vSeries1.map(d=>d[1]), ...this.state.vSeries2.map(d=>d[1])];
+          const aMin = Math.min(...aAll, 0)-0.5, aMax = Math.max(...aAll, 0)+0.5;
+          const vMin = Math.min(...vAll, 0)-0.5, vMax = Math.max(...vAll, 0)+0.5;
+          drawAxes(this.apctx, this.aplot.width, this.aplot.height, 't (s)', 'a (m/s²)');
+          plotDual(this.apctx, this.aplot.width, this.aplot.height, this.state.aSeries1, this.state.aSeries2, aMin, aMax);
+          drawAxes(this.vpctx, this.vplot.width, this.vplot.height, 't (s)', 'v (m/s)');
+          plotDual(this.vpctx, this.vplot.width, this.vplot.height, this.state.vSeries1, this.state.vSeries2, vMin, vMax);
+        }
+        // animación
+        const ctx=this.ctx, w=this.canvas.width, h=this.canvas.height;
+        ctx.clearRect(0,0,w,h);
+        // pista
+        ctx.fillStyle='#0b1017'; ctx.fillRect(0,h*0.65,w, h*0.2);
+        ctx.fillStyle='#203048'; for(let i=0;i<w;i+=40){ ctx.fillRect(i+10,h*0.73,20,4); }
+        // límites de dibujo: 1 m ≈ 30 px
+        const pxPerM = 30;
+        const xPix1 = clamp(10 + this.state.x1*pxPerM, 0, w-70);
+        const xPix2 = clamp(10 + this.state.x2*pxPerM, 0, w-70);
+        this.drawCart(xPix1, h*0.60, '#59a9ff');
+        this.drawCart(xPix2, h*0.35, '#7bd389');
+
+        if(this.state.t >= this.state.tMax){ this.state.running=false; return; }
+        this.state.raf = requestAnimationFrame(()=>this.loop());
+      }
+    }
+
+    // Inicializar los 3 simuladores
+    const S1 = new Simulator(document.getElementById('sim1'), 1);
+    const S2 = new Simulator(document.getElementById('sim2'), 2);
+    const S3 = new Simulator(document.getElementById('sim3'), 3);
+
+    // Leer parámetros de entrada al iniciar cada simulación
+    function prepareRun(sim){
+      sim.reset(false);
+      sim.readParams();
+      sim.state.running=true; sim.loop();
+    }
+
+    [S1, S2, S3].forEach(sim=>{
+      sim.btnRun.addEventListener('click', ()=>prepareRun(sim));
+      sim.btnReset.addEventListener('click', ()=>sim.renderStatic(true));
+    });
+  </script>
+</body>
+</html>
